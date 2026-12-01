@@ -2,7 +2,8 @@
  * Bibliothèque de sections pour le mode dev.
  * - Blocs fournis : packages/server/blocs/<id>.html
  * - Blocs enregistrés par le dev : <SITES_DIR>/_blocs/perso-<id>.html (dans le volume des sites, donc sauvegardés avec eux)
- * Chaque fichier commence par un commentaire JSON : <!-- {"nom": "…", "icone": "…", "description": "…"} -->
+ * Chaque fichier commence par un commentaire JSON : <!-- {"nom": "…", "icone": "…", "description": "…", "categorie": "…"} -->
+ * Catégories : voir CATEGORIES (rangement dans la bibliothèque de Rune et du mode dev).
  * Les chemins (src, href) d'un bloc sont écrits depuis la racine du site.
  */
 import fs from 'fs/promises'
@@ -14,7 +15,9 @@ import { config } from '../config'
 import { Errors } from '../utils/errors'
 import { slugifier } from './flags.service'
 
-export interface Bloc { id: string; nom: string; icone: string; description: string; perso: boolean }
+export const CATEGORIES = ['entete', 'contenu', 'images', 'contact', 'pied', 'autres'] as const
+export type Categorie = typeof CATEGORIES[number]
+export interface Bloc { id: string; nom: string; icone: string; description: string; categorie: Categorie; perso: boolean }
 
 export const dossierBlocsFournis = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../blocs')
 export const dossierBlocsPerso = () => path.join(config.sitesDir, '_blocs')
@@ -33,8 +36,9 @@ const ORDRE = ['entete', 'texte', 'texte-photo', 'cartes', 'galerie', 'equipe', 
 
 function lireEntete(contenu: string): { meta: Omit<Bloc, 'id' | 'perso'>; html: string } {
   const m = /^\s*<!--\s*(\{[\s\S]*?\})\s*-->\s*/.exec(contenu)
-  let meta = { nom: 'Bloc', icone: '▫️', description: '' }
+  let meta: Omit<Bloc, 'id' | 'perso'> = { nom: 'Bloc', icone: '▫️', description: '', categorie: 'autres' }
   if (m) { try { meta = { ...meta, ...JSON.parse(m[1] as string) } } catch { /* entête illisible : valeurs par défaut */ } }
+  if (!CATEGORIES.includes(meta.categorie)) meta.categorie = 'autres'
   return { meta, html: m ? contenu.slice(m[0].length).trim() : contenu.trim() }
 }
 
@@ -66,12 +70,28 @@ export async function lire(id: string): Promise<string> {
   }
 }
 
-export async function enregistrer(nom: string, html: string, description = ''): Promise<Bloc> {
-  const id = `perso-${slugifier(nom).slice(0, 40)}-${nanoid(6).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`
-  const meta = { nom: nom.trim().slice(0, 60), icone: '⭐', description: description.trim().slice(0, 160) }
-  await fs.mkdir(dossierBlocsPerso(), { recursive: true })
+const ecrireBloc = (id: string, meta: Omit<Bloc, 'id' | 'perso'>, html: string) =>
   // « --> » dans le JSON fermerait le commentaire
-  await fs.writeFile(fichierBloc(id), `<!-- ${JSON.stringify(meta).replace(/-->/g, '--\\u003e')} -->\n${html}\n`, 'utf-8')
+  fs.writeFile(fichierBloc(id), `<!-- ${JSON.stringify(meta).replace(/-->/g, '--\\u003e')} -->\n${html}\n`, 'utf-8')
+
+export async function enregistrer(nom: string, html: string, description = '', categorie: Categorie = 'autres'): Promise<Bloc> {
+  const id = `perso-${slugifier(nom).slice(0, 40)}-${nanoid(6).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`
+  const meta = { nom: nom.trim().slice(0, 60), icone: '⭐', description: description.trim().slice(0, 160), categorie }
+  await fs.mkdir(dossierBlocsPerso(), { recursive: true })
+  await ecrireBloc(id, meta, html)
+  return { id, perso: true, ...meta }
+}
+
+/** Renomme ou range un des blocs du dev (les blocs fournis ne changent pas). */
+export async function modifier(id: string, changements: { nom?: string; description?: string; categorie?: Categorie }): Promise<Bloc> {
+  if (!id.startsWith('perso-')) throw Errors.badRequest('Les blocs fournis avec Bifrost ne se modifient pas')
+  let contenu: string
+  try { contenu = await fs.readFile(fichierBloc(id), 'utf-8') } catch { throw Errors.notFound('Bloc') }
+  const { meta, html } = lireEntete(contenu)
+  if (changements.nom !== undefined) meta.nom = changements.nom.trim().slice(0, 60) || meta.nom
+  if (changements.description !== undefined) meta.description = changements.description.trim().slice(0, 160)
+  if (changements.categorie !== undefined) meta.categorie = changements.categorie
+  await ecrireBloc(id, meta, html)
   return { id, perso: true, ...meta }
 }
 

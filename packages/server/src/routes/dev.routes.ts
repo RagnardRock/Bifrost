@@ -121,6 +121,26 @@ router.post('/blocs/:bloc/preparer', action(async (req) => {
   for (const [cible, source] of Object.entries(blocs.fichiersDuBloc(html))) fichiers[cible] = await fs.readFile(source, 'utf-8')
   return { html, fichiers, feuille: fichiers['assets/bifrost-blocs.css'] ? 'assets/bifrost-blocs.css' : null }
 }))
+// « Mes blocs » depuis Rune : une section de la page locale, chemins déjà écrits depuis la racine du site.
+router.post('/blocs', action(async (req) => {
+  const b = z.object({
+    nom: z.string().trim().min(1).max(60),
+    description: z.string().max(160).optional(),
+    categorie: z.enum(blocs.CATEGORIES).optional(),
+    html: z.string().trim().min(1).max(300_000),
+  }).parse(req.body ?? {})
+  if (!/^<[a-z]/i.test(b.html)) throw Errors.badRequest('Le bloc doit commencer par une balise')
+  return blocs.enregistrer(b.nom, b.html, b.description, b.categorie)
+}))
+router.patch('/blocs/:bloc', action(async (req) => {
+  const b = z.object({
+    nom: z.string().max(60).optional(),
+    description: z.string().max(160).optional(),
+    categorie: z.enum(blocs.CATEGORIES).optional(),
+  }).parse(req.body ?? {})
+  return blocs.modifier(String(req.params.bloc), b)
+}))
+router.delete('/blocs/:bloc', action(async (req) => blocs.supprimer(String(req.params.bloc))))
 
 // ---------- outils du mode dev sur le dossier local du dev (Rune) ----------
 // Rune envoie les textes de ses pages (et feuilles), Bifrost renvoie les fichiers à écrire et à supprimer.
