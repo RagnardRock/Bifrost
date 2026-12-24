@@ -23,6 +23,18 @@
     '.bf-outils button { all: unset; cursor: pointer; color: #fff; min-width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; padding: 0 8px; }',
     '.bf-outils button:hover { background: #e07a4a; }',
     '.bf-outils .bf-danger:hover { background: #c0392b; }',
+    // champ vidé : il garde une taille et une invitation, pour pouvoir le remplir à nouveau
+    '[data-bf]:not(img):empty::before { content: "Cliquer pour écrire"; opacity: .45; font-style: italic; font-weight: 400; }',
+    '.bf-edition:empty::before, .bf-edition :empty::before { content: none !important; }',
+    '.bf-edition { min-width: 2em; min-height: 1em; }',
+    '.bf-ajout { all: unset; position: absolute; z-index: 99998; cursor: pointer; background: #e07a4a; color: #fff; font: 600 13px/1 system-ui, sans-serif; padding: 9px 14px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }',
+    '.bf-ajout:hover { background: #c9643a; }',
+    '.bf-barre { position: absolute; z-index: 100000; display: flex; align-items: center; gap: 2px; padding: 4px; background: #1f2a24; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.3); font: 600 13px/1 system-ui, sans-serif; color: #fff; }',
+    '.bf-barre button { all: unset; cursor: pointer; color: #fff; min-width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; padding: 0 7px; }',
+    '.bf-barre button:hover, .bf-barre button[aria-pressed="true"] { background: #e07a4a; }',
+    '.bf-barre .bf-sep { width: 1px; height: 18px; background: rgba(255,255,255,.2); margin: 0 4px; }',
+    '.bf-barre input { all: unset; background: #fff; color: #1f2a24; font: 400 13px/1.2 system-ui, sans-serif; padding: 6px 8px; border-radius: 8px; width: min(320px, 60vw); }',
+    '.bf-barre label { padding: 0 6px; font-weight: 600; white-space: nowrap; }',
     '.bf-bulle { position: absolute; z-index: 99999; background: #1f2a24; color: #fff; font: 600 12px/1 system-ui, sans-serif; padding: 6px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap; }',
   ].join('\n')
   document.head.appendChild(css)
@@ -101,6 +113,110 @@
     el.addEventListener('mouseleave', function () { el.classList.remove('bf-survol'); bulle.hidden = true })
   })
 
+  // ---------- barre de mise en forme (texte riche) et adresse des liens ----------
+  // racine du site dans l'aperçu : l'adresse de la page moins son chemin
+  var racine = location.href.split('#')[0].split('?')[0]
+  if (racine.slice(-page.length) === page) racine = racine.slice(0, -page.length)
+  /** Adresse montrée au client : une page du site s'écrit depuis la racine (« contact.html »). */
+  function adresseAffichee(a) {
+    var brut = a.getAttribute('href') || ''
+    if (/^(https?:|mailto:|tel:|#)/i.test(brut) || !brut) return brut
+    return a.href.indexOf(racine) === 0 ? a.href.slice(racine.length) : brut
+  }
+  var barre = document.createElement('div')
+  barre.className = 'bf-barre'
+  barre.hidden = true
+  barre.setAttribute('data-bf-overlay', '')
+  document.body.appendChild(barre)
+  var plage = null // sélection gardée pendant qu'on tape une adresse
+  function garderSelection() {
+    var s = window.getSelection()
+    if (s && s.rangeCount && enCours && enCours.contains(s.anchorNode)) plage = s.getRangeAt(0).cloneRange()
+  }
+  function rendreSelection() {
+    if (!plage || !enCours) return false
+    ;(enCours._bfCible || enCours).focus()
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(plage)
+    return true
+  }
+  function placerBarre(el) {
+    var r = el.getBoundingClientRect()
+    barre.hidden = false
+    var h = barre.offsetHeight
+    var haut = r.top - h - 8 >= 0 ? r.top - h - 8 : r.bottom + 8
+    barre.style.top = (window.scrollY + haut) + 'px'
+    barre.style.left = (window.scrollX + Math.max(4, Math.min(r.left, window.innerWidth - barre.offsetWidth - 8))) + 'px'
+  }
+  function btnBarre(texte, titre, fn) {
+    var b = document.createElement('button')
+    b.type = 'button'; b.innerHTML = texte; b.title = titre; b.setAttribute('aria-label', titre)
+    // le clic ne doit pas faire perdre la sélection dans le texte
+    b.addEventListener('mousedown', function (e) { e.preventDefault() })
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn() })
+    barre.appendChild(b)
+    return b
+  }
+  function sep() { var x = document.createElement('span'); x.className = 'bf-sep'; barre.appendChild(x) }
+  /** Taille du texte sélectionné : null = taille normale. */
+  function taille(em) {
+    var s = window.getSelection()
+    if (!s || !s.rangeCount || s.isCollapsed || !enCours.contains(s.anchorNode)) { envoyer({ type: 'info', texte: 'Sélectionnez d’abord le texte à agrandir ou réduire.' }); return }
+    document.execCommand('styleWithCSS', false, false)
+    document.execCommand('fontSize', false, '7')
+    Array.prototype.forEach.call(enCours.querySelectorAll('font[size="7"]'), function (f) {
+      // une taille remplace les tailles déjà posées dedans
+      Array.prototype.forEach.call(f.querySelectorAll('span[style]'), function (x) { x.style.fontSize = ''; if (!x.getAttribute('style')) x.replaceWith.apply(x, Array.prototype.slice.call(x.childNodes)) })
+      var n
+      if (em) { n = document.createElement('span'); n.style.fontSize = em; while (f.firstChild) n.appendChild(f.firstChild); f.replaceWith(n) }
+      else f.replaceWith.apply(f, Array.prototype.slice.call(f.childNodes))
+    })
+  }
+  function demanderAdresse(valeur, valider) {
+    barre.innerHTML = ''
+    var l = document.createElement('label'); l.textContent = 'Lien'; barre.appendChild(l)
+    var i = document.createElement('input')
+    i.type = 'text'; i.value = valeur || ''; i.placeholder = 'https://… ou contact.html'
+    i.setAttribute('aria-label', 'Adresse du lien')
+    barre.appendChild(i)
+    i.addEventListener('keydown', function (e) {
+      e.stopPropagation()
+      if (e.key === 'Enter') { e.preventDefault(); valider(i.value.trim()) }
+      else if (e.key === 'Escape') { e.preventDefault(); valider(null) }
+    })
+    btnBarre('OK', 'Valider le lien', function () { valider(i.value.trim()) })
+    return i
+  }
+  function barreRiche() {
+    barre.innerHTML = ''
+    btnBarre('<b>G</b>', 'Gras (Ctrl+B)', function () { document.execCommand('bold') })
+    btnBarre('<i>I</i>', 'Italique (Ctrl+I)', function () { document.execCommand('italic') })
+    sep()
+    btnBarre('<small>A−</small>', 'Texte plus petit', function () { taille('0.85em') })
+    btnBarre('A', 'Taille normale', function () { taille(null) })
+    btnBarre('A+', 'Texte plus grand', function () { taille('1.25em') })
+    btnBarre('<span style="font-size:15px">A++</span>', 'Texte beaucoup plus grand', function () { taille('1.6em') })
+    sep()
+    btnBarre('🔗 Lien', 'Mettre un lien sur le texte sélectionné', function () {
+      var s = window.getSelection()
+      if (!s || !s.rangeCount || s.isCollapsed || !enCours.contains(s.anchorNode)) { envoyer({ type: 'info', texte: 'Sélectionnez d’abord le texte qui servira de lien.' }); return }
+      garderSelection()
+      var a = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).closest('a')
+      var champ = demanderAdresse(a ? a.getAttribute('href') : '', function (v) {
+        if (rendreSelection() && v) document.execCommand('createLink', false, v)
+        barreRiche(); if (enCours) placerBarre(enCours)
+      })
+      placerBarre(enCours); champ.focus()
+    })
+    btnBarre('Retirer le lien', 'Enlever le lien du texte sélectionné', function () { document.execCommand('unlink') })
+  }
+  function barreLien(a) {
+    var i = demanderAdresse(adresseAffichee(a), function (v) {
+      if (v !== null) a._bfHref = v
+      if (enCours) terminer(enCours)
+    })
+    i.addEventListener('input', function () { a._bfHref = i.value.trim() })
+  }
+
   // ---------- textes ----------
   var enCours = null
   function commencer(el) {
@@ -119,6 +235,11 @@
     el._bfAvant = t === 'riche' || forme ? el.innerHTML : cible.textContent
     cible.focus()
     enCours = el
+    // lien : l'adresse se change dans la barre ; texte riche : gras, taille, liens
+    var a = el.tagName === 'A' ? el : cible.tagName === 'A' ? cible : null
+    el._bfLien = t !== 'riche' && a ? a : null
+    if (el._bfLien) { a._bfHref = undefined; barreLien(a); placerBarre(el) }
+    else if (t === 'riche') { barreRiche(); placerBarre(el) }
   }
   function terminer(el) {
     var t = typeDe(el)
@@ -126,18 +247,37 @@
     cible.removeAttribute('contenteditable')
     el.classList.remove('bf-edition')
     enCours = null
+    barre.hidden = true
+    plage = null
+    var a = el._bfLien
+    var href = a && a._bfHref !== undefined && a._bfHref !== adresseAffichee(a) && a._bfHref ? a._bfHref : undefined
+    el._bfLien = null
+    if (href !== undefined) a.setAttribute('href', /^(https?:|mailto:|tel:|#)/i.test(href) ? href : racine + href)
     var html = t === 'riche' || el._bfForme
     var valeur = t === 'riche' ? el.innerHTML : el._bfForme ? el.innerHTML.replace(/\s+/g, ' ').trim() : cible.textContent.replace(/\s+/g, ' ').trim()
     if (cible.className === 'bf-propre') cible.replaceWith(document.createTextNode(cible.textContent))
-    if (valeur === (html ? (t === 'riche' ? el._bfAvant : el._bfAvant.replace(/\s+/g, ' ').trim()) : (el._bfAvant || '').replace(/\s+/g, ' ').trim())) return
+    if (href === undefined && valeur === (html ? (t === 'riche' ? el._bfAvant : el._bfAvant.replace(/\s+/g, ' ').trim()) : (el._bfAvant || '').replace(/\s+/g, ' ').trim())) return
     var c = champ(el)
     c.type = 'champ'
     c.valeur = valeur
+    if (href !== undefined) c.href = href
     envoyer(c)
   }
 
+  /** Photo flaggée cachée sous d'autres éléments (photo de fond d'un bandeau) au point (x, y). */
+  function imageDessous(x, y) {
+    var tous = document.elementsFromPoint ? document.elementsFromPoint(x, y) : []
+    for (var i = 0; i < tous.length; i++) {
+      var el = tous[i]
+      if (el.tagName === 'IMG' && el.hasAttribute('data-bf') && !dansRiche(el)) return el
+    }
+    return null
+  }
+  var INTERACTIF = 'a, button, input, textarea, select, label, summary, [data-bf], [data-bf-element], [data-bf-overlay]'
+
   document.addEventListener('click', function (e) {
     if (dev) { devClic(e); return }
+    if (barre.contains(e.target)) return
     var el = e.target.closest && e.target.closest('[data-bf]')
     while (el && dansRiche(el)) el = el.parentElement.closest('[data-bf]')
     if (el) {
@@ -148,6 +288,11 @@
       return
     }
     if (enCours && !enCours.contains(e.target)) terminer(enCours)
+    // un clic à côté des textes d'un bandeau change sa photo de fond
+    if (!e.target.closest(INTERACTIF)) {
+      var fond = imageDessous(e.clientX, e.clientY)
+      if (fond) { e.preventDefault(); e.stopPropagation(); var cf = champ(fond); cf.type = 'image'; envoyer(cf); return }
+    }
     // liens : on reste dans l'aperçu pour les pages du site, on bloque les autres
     var a = e.target.closest && e.target.closest('a[href]')
     if (a) {
@@ -171,7 +316,7 @@
     else if (e.key === 'Enter' && typeDe(enCours) !== 'riche') { e.preventDefault(); terminer(enCours) }
   })
   document.addEventListener('focusout', function (e) {
-    if (enCours && (e.target === enCours || e.target === enCours._bfCible)) setTimeout(function () { if (enCours && !enCours.contains(document.activeElement)) terminer(enCours) }, 0)
+    if (enCours && (e.target === enCours || e.target === enCours._bfCible || barre.contains(e.target))) setTimeout(function () { if (enCours && !enCours.contains(document.activeElement) && !barre.contains(document.activeElement)) terminer(enCours) }, 0)
   })
   // collage : texte brut seulement dans les champs simples
   document.addEventListener('paste', function (e) {
@@ -208,11 +353,53 @@
     var r = info.element.getBoundingClientRect()
     outils.hidden = false
     var largeur = outils.offsetWidth
-    outils.style.left = (window.scrollX + Math.max(4, r.right - largeur - 6)) + 'px'
-    outils.style.top = (window.scrollY + r.top + 6) + 'px'
+    var hauteur = outils.offsetHeight
+    // au-dessus de l'élément (ou dessous s'il touche le haut), pour ne pas cacher son texte
+    outils.style.left = (window.scrollX + Math.max(4, Math.min(r.right - largeur, window.innerWidth - largeur - 8))) + 'px'
+    outils.style.top = (window.scrollY + (r.top - hauteur - 4 >= 0 ? r.top - hauteur - 4 : r.bottom + 4)) + 'px'
+  }
+
+  // liste vidée (calendrier sans épreuve…) : un bouton pour en recréer une depuis son modèle
+  var ajouts = []
+  function placerAjouts() {
+    ajouts.forEach(function (b) { b.remove() })
+    ajouts = []
+    if (dev) return
+    Array.prototype.forEach.call(document.querySelectorAll('[data-bf-liste][data-bf-gabarit]'), function (l) {
+      if (dansRiche(l) || l.hasAttribute('data-bf-limite') || l.hasAttribute('data-bf-fil')) return
+      if (Array.prototype.some.call(l.querySelectorAll('[data-bf-element]'), function (x) { return x.closest('[data-bf-liste]') === l })) return
+      var b = document.createElement('button')
+      b.type = 'button'; b.className = 'bf-ajout'; b.textContent = '+ Ajouter'
+      b.setAttribute('data-bf-overlay', '')
+      b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); envoyer({ type: 'liste', nom: l.getAttribute('data-bf-liste'), op: 'ajouter', index: 0 }) })
+      document.body.appendChild(b)
+      var r = l.getBoundingClientRect()
+      b.style.left = (window.scrollX + r.left) + 'px'
+      b.style.top = (window.scrollY + r.top) + 'px'
+      ajouts.push(b)
+    })
+  }
+  placerAjouts()
+  window.addEventListener('load', placerAjouts)
+  window.addEventListener('resize', placerAjouts)
+
+  var fondSurvole = null
+  function survolFond(e) {
+    var img = e.target.closest && !e.target.closest(INTERACTIF) ? imageDessous(e.clientX, e.clientY) : null
+    if (img === fondSurvole) return
+    if (fondSurvole) { fondSurvole.classList.remove('bf-survol'); bulle.hidden = true }
+    fondSurvole = img
+    if (img) {
+      img.classList.add('bf-survol')
+      bulle.textContent = 'Cliquer pour changer la photo de fond'
+      bulle.hidden = false
+      bulle.style.left = (window.scrollX + e.clientX + 12) + 'px'
+      bulle.style.top = (window.scrollY + e.clientY + 12) + 'px'
+    }
   }
   document.addEventListener('mouseover', function (e) {
     if (dev) { devSurvol(e); return }
+    survolFond(e)
     if (outils.contains(e.target)) return
     var el = e.target.closest && e.target.closest('[data-bf-element]')
     if (!el) return
@@ -463,6 +650,7 @@
     if (enCours) terminer(enCours)
     outils.hidden = true
     bulle.hidden = true
+    placerAjouts()
     if (dev) {
       document.head.appendChild(cssDev)
       Array.prototype.forEach.call(document.querySelectorAll('[data-bf], [data-bf-liste]'), function (el) { el.classList.add('bf-dev-flag') })

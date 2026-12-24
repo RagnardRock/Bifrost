@@ -41,7 +41,7 @@ export interface EtatReseaux { instagram: { configure: boolean; compte: CompteRe
 export const editeurService = {
   etat: (siteId: string) => donnees<EtatEditeur>(api.get(base(siteId))),
   ouvrirSession: (siteId: string) => api.post(`${base(siteId)}/session`),
-  modifierChamp: (siteId: string, cle: string, valeur: string, page?: string) => api.put(`${base(siteId)}/champ`, { cle, valeur, page }),
+  modifierChamp: (siteId: string, cle: string, valeur: string, page?: string, href?: string) => api.put(`${base(siteId)}/champ`, { cle, valeur, page, href }),
   operationListe: (siteId: string, corps: Record<string, unknown>) => api.post(`${base(siteId)}/liste`, corps),
   envoyerImage: (siteId: string, fichier: File) => {
     const f = new FormData()

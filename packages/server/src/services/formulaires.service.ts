@@ -48,6 +48,7 @@ export async function recevoir(siteId: string, nom: string, corps: Record<string
   await prisma.message.create({ data: { siteId: site.id, formulaire: nom, champs: envoi.champs, email: envoi.email } })
   journaliser(site.id, null, 'message', nom)
   void prevenir(site, nom, envoi.champs, envoi.email)
+  if (f.accuse && envoi.email) void accuser(site, f.accuse, envoi.email)
   const extrait = envoi.champs.find((c) => c.valeur && /message|demande|texte/i.test(c.libelle)) || envoi.champs.find((c) => c.valeur)
   void nouveauMessage(site.id, nom, extrait?.valeur.replace(/\s+/g, ' ').trim() || '')
   return resultat
@@ -73,6 +74,19 @@ async function prevenir(site: { id: string; name: string; emailMessages: string 
     for (const a of await destinataires(site)) await envoyer(a, `Nouveau message : ${site.name}`, texte, { repondreA: email || undefined })
   } catch (e) {
     logger.warn({ err: e }, 'formulaire : e-mail de notification non envoyé')
+  }
+}
+
+/**
+ * Accusé de réception au visiteur. Texte fixe choisi par le site, sans recopier le message :
+ * sinon n'importe qui pourrait faire envoyer son texte à une adresse de son choix.
+ */
+async function accuser(site: { id: string; name: string; emailMessages: string | null }, texte: string, email: string) {
+  try {
+    const repondreA = (await destinataires(site))[0]
+    await envoyer(email, `Message bien reçu : ${site.name}`, `${texte}\n\n${site.name}\n\n(Message automatique envoyé après votre envoi du formulaire.)`, { repondreA })
+  } catch (e) {
+    logger.warn({ err: e }, 'formulaire : accusé de réception non envoyé')
   }
 }
 

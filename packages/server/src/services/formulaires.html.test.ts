@@ -54,3 +54,14 @@ describe('formulaires', () => {
     expect(lireEnvoi(f, { [PIEGE]: 'http://spam' }).robot).toBe(true)
   })
 })
+
+describe('accusé de réception', () => {
+  it('data-bf-accuse active l’accusé, avec un texte par défaut', () => {
+    const [a] = lireFormulaires('<form data-bf-formulaire="contact" data-bf-accuse><input name="nom"></form>')
+    expect(a!.accuse).toMatch(/bien reçu/)
+    const [b] = lireFormulaires('<form data-bf-formulaire="contact" data-bf-accuse="Merci, à bientôt !"><input name="nom"></form>')
+    expect(b!.accuse).toBe('Merci, à bientôt !')
+    const [c] = lireFormulaires('<form data-bf-formulaire="contact"><input name="nom"></form>')
+    expect(c!.accuse).toBeNull()
+  })
+})
