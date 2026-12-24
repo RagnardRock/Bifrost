@@ -8,7 +8,13 @@ Le dev pose les flags, le client modifie le contenu directement sur la page, pui
 | Attribut | Rôle |
 |---|---|
 | `data-bf="cle"` | Zone modifiable. Le type est deviné : `<img>` → image, `<a>` → lien, sinon texte. |
-| `data-bf-type="riche"` | Texte mis en forme (gras, italique, listes, liens). Nettoyé côté serveur. |
+| `data-bf-type="riche"` | Texte mis en forme (gras, italique, listes, liens, 4 tailles). Nettoyé côté serveur. |
+
+Pendant la modification :
+- un **texte riche** affiche une barre : gras, italique, taille (A−, A, A+, A++ sur le texte sélectionné), lien et retirer le lien ;
+- un **lien** (`<a data-bf>`, un bouton « Adhérer »…) affiche le champ de son adresse : `https://…`, `mailto:`, `tel:` ou une page du site (`contact.html`, depuis la racine) ;
+- un champ vidé garde l'invitation « Cliquer pour écrire », pour être rempli à nouveau ;
+- une photo flaggée cachée sous d'autres éléments (photo de fond d'un bandeau) se change d'un clic à côté des textes.
 
 Une clé hors liste est modifiée sur **toutes les pages** où elle apparaît (`site.nom`, `contact.telephone`…).
 Si un champ ne contient qu'un lien, c'est le texte du lien qui est modifié.
@@ -27,6 +33,10 @@ Pour un lien `tel:` ou `mailto:`, l'adresse du lien suit le numéro ou l'e-mail 
 | `data-bf-liste="nom"` | Conteneur d'une liste répétable. |
 | `data-bf-element` | Un élément de la liste (monter, descendre, dupliquer, supprimer). |
 | `data-bf-limite="N"` | La liste n'affiche que les N premiers éléments (ex. 3 dernières actus sur l'accueil). |
+
+La barre d'un élément (monter, descendre, dupliquer, supprimer) s'affiche au-dessus de lui, sans cacher son texte.
+Supprimer le dernier élément garde son modèle (`data-bf-gabarit`) : l'éditeur montre alors « + Ajouter » pour en recréer un.
+Le site peut afficher un message pour la liste vide, par exemple `.liste:not(:has([data-bf-element])) + .vide { display: block }`.
 
 ## Collections
 
@@ -53,6 +63,7 @@ Un formulaire marqué `data-bf-formulaire="nom"` envoie ses messages à Bifrost,
 |---|---|
 | `data-bf-formulaire="contact"` | Le formulaire à brancher (lettres, chiffres, tirets). |
 | `data-bf-merci="merci.html"` | Facultatif : page affichée après l'envoi (sinon une page « Message envoyé » de Bifrost, avec un lien de retour). |
+| `data-bf-accuse="texte"` | Facultatif : accusé de réception envoyé au visiteur (premier champ e-mail), avec ce texte ; vide = texte par défaut. Le message du visiteur n'y est pas recopié (sinon n'importe qui pourrait faire envoyer son texte à une adresse de son choix). |
 
 ```html
 <form data-bf-formulaire="contact">

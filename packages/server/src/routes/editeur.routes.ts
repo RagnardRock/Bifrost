@@ -12,6 +12,7 @@ import { authMiddleware, adminMiddleware } from '../middleware/auth.middleware'
 import { Errors } from '../utils/errors'
 import { success } from '../utils/response'
 import * as fichiers from '../services/site-fichiers.service'
+import * as flags from '../services/flags.service'
 import * as comptes from '../services/comptes.service'
 import { journaliser } from '../services/suivi.service'
 import { siteParCle } from '../services/slug.service'
@@ -96,10 +97,11 @@ router.post('/session', action(async (req, res) => {
 
 router.get('/page', action(async (req) => fichiers.analyserPage(sid(req), String(req.query.chemin || 'index.html'))))
 
-const schemaChamp = z.object({ cle: z.string().min(1).max(200), valeur: z.string().max(100_000), page: z.string().min(1).max(300).optional() })
+const schemaChamp = z.object({ cle: z.string().min(1).max(200), valeur: z.string().max(100_000), page: z.string().min(1).max(300).optional(), href: z.string().max(1000).optional() })
 router.put('/champ', action(async (req) => {
-  const { cle, valeur, page } = schemaChamp.parse(req.body)
-  const r = await fichiers.modifierChamp(sid(req), cle, valeur, page)
+  const { cle, valeur, page, href } = schemaChamp.parse(req.body)
+  if (href !== undefined && !flags.adresseLien(href)) throw Errors.badRequest('Adresse du lien refusée')
+  const r = await fichiers.modifierChamp(sid(req), cle, valeur, page, href)
   journaliser(sid(req), auteur(req), /^medias\//.test(valeur) ? 'image' : 'modification', cle)
   signaler(req)
   return r
@@ -108,21 +110,24 @@ router.put('/champ', action(async (req) => {
 const schemaListe = z.object({
   page: z.string().min(1),
   nom: z.string().min(1).max(200),
-  op: z.enum(['modifier', 'supprimer', 'deplacer', 'dupliquer']),
-  index: z.number().int().min(0),
+  op: z.enum(['modifier', 'supprimer', 'deplacer', 'dupliquer', 'ajouter']),
+  index: z.number().int().min(0).default(0),
   vers: z.number().int().min(0).optional(),
   cle: z.string().max(200).optional(),
   valeur: z.string().max(100_000).optional(),
+  href: z.string().max(1000).optional(),
 })
 router.post('/liste', action(async (req) => {
   const b = schemaListe.parse(req.body)
-  const o = b.op === 'modifier' ? { op: b.op, index: b.index, cle: b.cle || '', valeur: b.valeur ?? '' }
+  if (b.href !== undefined && !flags.adresseLien(b.href)) throw Errors.badRequest('Adresse du lien refusée')
+  const o = b.op === 'modifier' ? { op: b.op, index: b.index, cle: b.cle || '', valeur: b.valeur ?? '', href: b.href }
+    : b.op === 'ajouter' ? { op: b.op }
     : b.op === 'deplacer' ? { op: b.op, index: b.index, vers: b.vers ?? b.index }
     : { op: b.op, index: b.index }
   const r = await fichiers.operationListe(sid(req), b.page, b.nom, o as never)
   signaler(req)
   journaliser(sid(req), auteur(req), b.op === 'modifier' && /^medias\//.test(b.valeur || '') ? 'image' : b.op === 'modifier' ? 'modification' : 'liste',
-    b.op === 'modifier' ? `${b.nom} n°${b.index + 1} · ${b.cle}` : `${b.nom} n°${b.index + 1} · ${({ supprimer: 'supprimé', deplacer: 'déplacé', dupliquer: 'dupliqué' } as Record<string, string>)[b.op]}`)
+    b.op === 'modifier' ? `${b.nom} n°${b.index + 1} · ${b.cle}` : b.op === 'ajouter' ? `${b.nom} · élément ajouté` : `${b.nom} n°${b.index + 1} · ${({ supprimer: 'supprimé', deplacer: 'déplacé', dupliquer: 'dupliqué' } as Record<string, string>)[b.op]}`)
   return r
 }))
 

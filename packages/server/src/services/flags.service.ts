@@ -37,9 +37,20 @@ export interface AnalysePage {
 
 /** Balises autorisées dans un texte riche saisi par le client. */
 const OPTIONS_RICHE: sanitizeHtml.IOptions = {
-  allowedTags: ['p', 'br', 'strong', 'em', 'b', 'i', 'u', 'a', 'ul', 'ol', 'li', 'h2', 'h3', 'h4', 'blockquote'],
-  allowedAttributes: { a: ['href'] },
+  allowedTags: ['p', 'br', 'strong', 'em', 'b', 'i', 'u', 'a', 'ul', 'ol', 'li', 'h2', 'h3', 'h4', 'blockquote', 'span'],
+  allowedAttributes: { a: ['href'], span: ['style'] },
   allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+  // tailles proposées par la barre de mise en forme de l'éditeur, rien d'autre
+  allowedStyles: { span: { 'font-size': [/^(0\.85|1\.25|1\.6|2)em$/] } },
+}
+
+/** Adresse d'un lien saisie par le client : web, e-mail, téléphone, ancre ou page du site. null si refusée. */
+export function adresseLien(href: string): string | null {
+  const h = href.trim()
+  if (!h || h.length > 1000 || /[\s"<>]/.test(h)) return null
+  if (/^(https?:\/\/|mailto:|tel:|#)/i.test(h)) return h
+  if (/^[a-z][a-z0-9+.-]*:/i.test(h) || h.startsWith('//')) return null // javascript:, data:… refusés
+  return h
 }
 
 export function nettoyerRiche(html: string): string {
@@ -173,8 +184,14 @@ function reecrireUrls($: CheerioAPI, $el: Cheerio<Element>, de: string, vers: st
 
 // ---------- écriture ----------
 
-function ecrireChamp($: CheerioAPI, $el: Cheerio<Element>, valeur: string, dossierPage: string) {
+function ecrireChamp($: CheerioAPI, $el: Cheerio<Element>, valeur: string, dossierPage: string, href?: string) {
   const type = typeDe($el)
+  if (href !== undefined && type !== 'image' && type !== 'riche') {
+    // adresse du lien choisie par le client ; une page du site est donnée depuis la racine
+    const $a = $el.is('a') ? $el : cibleTexte($, $el)
+    const adresse = adresseLien(href)
+    if ($a.is('a') && adresse) $a.attr('href', /^(https?:|mailto:|tel:|#)/i.test(adresse) ? adresse : depuisRacine(adresse, dossierPage))
+  }
   if (type === 'image') { $el.attr('src', depuisRacine(valeur, dossierPage)); return }
   if (type === 'riche') { $el.html(nettoyerRiche(valeur)); return }
   if (contientChamps($el)) { ecrireTextePropre($, $el, valeur); return }
@@ -221,7 +238,7 @@ export function champDArticle(html: string, cle: string): boolean {
 }
 
 /** Modifie un champ hors liste. Renvoie le HTML et le nombre d'éléments touchés. */
-export function modifierChamp(html: string, cheminPage: string, cle: string, valeur: string, portee: Portee = 'site'): { html: string; touches: number } {
+export function modifierChamp(html: string, cheminPage: string, cle: string, valeur: string, portee: Portee = 'site', href?: string): { html: string; touches: number } {
   const $ = charger(html)
   const dossier = path.posix.dirname(cheminPage)
   let touches = 0
@@ -231,7 +248,7 @@ export function modifierChamp(html: string, cheminPage: string, cle: string, val
     .each((_, el) => {
       const cible = cibleTexte($, $(el) as Cheerio<Element>)
       const avant = cible.is('a[href]') ? cible.attr('href') || '' : ''
-      ecrireChamp($, $(el) as Cheerio<Element>, valeur, dossier)
+      ecrireChamp($, $(el) as Cheerio<Element>, valeur, dossier, href)
       const apres = cible.attr('href') || ''
       if (avant && apres !== avant && /^(tel|mailto):/i.test(avant)) anciens.set(avant, apres)
       touches++
@@ -250,7 +267,8 @@ function listesNommees($: CheerioAPI, nom: string): Cheerio<Element> {
 }
 
 export type OperationListe =
-  | { op: 'modifier'; index: number; cle: string; valeur: string }
+  | { op: 'modifier'; index: number; cle: string; valeur: string; href?: string }
+  | { op: 'ajouter' }
   | { op: 'supprimer'; index: number }
   | { op: 'deplacer'; index: number; vers: number }
   | { op: 'dupliquer'; index: number }
@@ -262,12 +280,23 @@ export function operationListe(html: string, cheminPage: string, nom: string, o:
   let touches = 0
   listesNommees($, nom).each((_, l) => {
     const els = elementsDe($, $(l) as Cheerio<Element>)
+    if (o.op === 'ajouter') {
+      // liste vidée : on repart du dernier élément supprimé (gardé dans data-bf-gabarit)
+      const gabarit = $(l).attr('data-bf-gabarit')
+      if (els.length) { els.last().after($.html(els.last())); touches++; return }
+      if (!gabarit) return
+      const $n = $(gabarit) as Cheerio<Element>
+      reecrireUrls($, $n, '.', dossier)
+      $(l).append($n)
+      touches++
+      return
+    }
     const $e = els.eq(o.index)
     if (!$e.length) return
     touches++
     if (o.op === 'modifier') {
       champsDirects($, $e, true).filter((_, c) => $(c).attr('data-bf') === o.cle)
-        .each((_, c) => ecrireChamp($, $(c) as Cheerio<Element>, o.valeur, dossier))
+        .each((_, c) => ecrireChamp($, $(c) as Cheerio<Element>, o.valeur, dossier, o.href))
     } else if (o.op === 'supprimer') {
       // dernier élément : on garde son modèle sur la liste, pour pouvoir en ajouter un plus tard
       if (els.length === 1 && !$(l).attr('data-bf-gabarit')) {
