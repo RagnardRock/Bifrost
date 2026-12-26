@@ -29,6 +29,16 @@ const titrePage = ref('')
 const modele = ref<string | null>(null)
 const cadre = ref<HTMLIFrameElement | null>(null)
 const cle = ref(0)
+// aperçu en cours de chargement : caché le temps que la page se dessine (sinon un écran blanc clignote)
+const chargement = ref(false)
+let filet: ReturnType<typeof setTimeout> | undefined
+function cacherApercu() {
+  chargement.value = true
+  clearTimeout(filet)
+  filet = setTimeout(() => (chargement.value = false), 4000) // jamais caché pour de bon si la page ne se charge pas
+}
+function apercuCharge() { clearTimeout(filet); chargement.value = false }
+watch(cle, cacherApercu)
 const erreur = ref('')
 const message = ref('')
 const occupe = ref(false)
@@ -314,6 +324,8 @@ async function surMessage(e: MessageEvent) {
       }
       if (m.demanderConfirmation) confirmation.value = { texte: rubriques.value.some((r) => r.nom === m.nom) ? (m.nom === 'actualites' ? 'Supprimer cette actualité et sa page ?' : 'Supprimer cet article et sa page ?') : 'Supprimer cet élément ?', action: faire }
       else await faire()
+    } else if (m.type === 'depart') {
+      cacherApercu()
     } else if (m.type === 'info') {
       informer(m.texte)
     }
@@ -565,7 +577,7 @@ onBeforeUnmount(() => window.removeEventListener('message', surMessage))
 
     <div class="ed-zone">
       <main class="ed-scene" :class="{ 'ed-scene--mobile': apercu === 'telephone', 'ed-scene--tablette': apercu === 'tablette' }">
-        <iframe v-if="etat" :key="cle" ref="cadre" :src="src" title="Votre site" class="ed-cadre" data-aide="apercu" />
+        <iframe v-if="etat" :key="cle" ref="cadre" :src="src" title="Votre site" class="ed-cadre" :class="{ 'ed-cadre--charge': chargement }" data-aide="apercu" @load="apercuCharge" />
       </main>
       <PanneauDev v-if="devActif" :selection="selectionDev" :flags="flagsPage" :alertes="alertesPage" :occupe="occupe" :blocs="blocsDev"
         @operation="depuisPanneau" @selectionner="selectionnerDev" @fermer="basculerModeDev"
@@ -700,7 +712,8 @@ onBeforeUnmount(() => window.removeEventListener('message', surMessage))
 .ed-btn--dev { display: inline-flex; align-items: center; gap: 6px; }
 .ed-btn--dev[aria-pressed='true'] { background: rgba(139, 92, 246, .35); color: var(--bf-fort); }
 .ed-scene { flex: 1; min-width: 0; display: flex; justify-content: center; padding: 0; overflow: hidden; background: transparent; }
-.ed-cadre { width: 100%; height: 100%; border: 0; background: #fff; transition: width .25s; }
+.ed-cadre { width: 100%; height: 100%; border: 0; background: #fff; transition: width .25s, opacity .18s ease-out; }
+.ed-cadre--charge { opacity: 0; transition: width .25s; }
 .ed-scene--mobile, .ed-scene--tablette { padding: 20px 0; overflow: auto; }
 .ed-scene--tablette .ed-cadre { width: 820px; max-width: calc(100% - 32px); border-radius: 20px; box-shadow: 0 0 0 10px #222, 0 20px 60px rgba(0, 0, 0, .5); }
 .ed-apercus { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--bf-verre); box-shadow: inset 0 0 0 1px var(--bf-bord); }
