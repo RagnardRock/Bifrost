@@ -30,6 +30,7 @@
     '.bf-edition { min-width: 2em; min-height: 1em; }',
     '.bf-ajout { all: unset; position: absolute; z-index: 99998; cursor: pointer; background: #e07a4a; color: #fff; font: 600 13px/1 system-ui, sans-serif; padding: 9px 14px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }',
     '.bf-ajout:hover { background: #c9643a; }',
+    '.bf-ajout-petit { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; font-size: 18px; }',
     '.bf-barre { position: absolute; z-index: 100000; display: flex; align-items: center; gap: 2px; padding: 4px; background: #1f2a24; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.3); font: 600 13px/1 system-ui, sans-serif; color: #fff; }',
     '.bf-barre button { all: unset; cursor: pointer; color: #fff; min-width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; padding: 0 7px; }',
     '.bf-barre button:hover, .bf-barre button[aria-pressed="true"] { background: #e07a4a; }',
@@ -409,17 +410,27 @@
     ajouts.forEach(function (b) { b.remove() })
     ajouts = []
     if (dev) return
-    Array.prototype.forEach.call(document.querySelectorAll('[data-bf-liste][data-bf-gabarit]'), function (l) {
+    // « + Ajouter » sur une liste vide (refaite depuis son gabarit), « + » en bas à droite des autres (copie du dernier élément)
+    Array.prototype.forEach.call(document.querySelectorAll('[data-bf-liste]'), function (l) {
       if (dansRiche(l) || l.hasAttribute('data-bf-limite') || l.hasAttribute('data-bf-fil')) return
-      if (Array.prototype.some.call(l.querySelectorAll('[data-bf-element]'), function (x) { return x.closest('[data-bf-liste]') === l })) return
+      var vide = !Array.prototype.some.call(l.querySelectorAll('[data-bf-element]'), function (x) { return x.closest('[data-bf-liste]') === l })
+      if (vide && !l.hasAttribute('data-bf-gabarit')) return
+      var r = l.getBoundingClientRect()
+      if (!vide && !r.width && !r.height) return // liste cachée
       var b = document.createElement('button')
-      b.type = 'button'; b.className = 'bf-ajout'; b.textContent = '+ Ajouter'
+      b.type = 'button'; b.className = vide ? 'bf-ajout' : 'bf-ajout bf-ajout-petit'
+      b.textContent = vide ? '+ Ajouter' : '+'
+      b.title = 'Ajouter un élément à la fin de la liste'
       b.setAttribute('data-bf-overlay', '')
       b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); envoyer({ type: 'liste', nom: l.getAttribute('data-bf-liste'), op: 'ajouter', index: 0 }) })
       document.body.appendChild(b)
-      var r = l.getBoundingClientRect()
-      b.style.left = (window.scrollX + r.left) + 'px'
-      b.style.top = (window.scrollY + r.top) + 'px'
+      if (vide) {
+        b.style.left = (window.scrollX + r.left) + 'px'
+        b.style.top = (window.scrollY + r.top) + 'px'
+      } else {
+        b.style.left = (window.scrollX + r.right - b.offsetWidth / 2) + 'px'
+        b.style.top = (window.scrollY + r.bottom - b.offsetHeight / 2) + 'px'
+      }
       ajouts.push(b)
     })
   }
