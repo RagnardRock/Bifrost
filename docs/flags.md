@@ -46,6 +46,7 @@ Le site dessine l'état coché avec sa classe (`.competence.acquise::before { co
 | `data-bf-limite="N"` | La liste n'affiche que les N premiers éléments (ex. 3 dernières actus sur l'accueil). |
 
 La barre d'un élément (monter, descendre, dupliquer, supprimer) s'affiche au-dessus de lui, sans cacher son texte.
+Un bouton **+** en bas à droite de chaque liste ajoute un élément à la fin (copie du dernier, à modifier ensuite). Pas sur les listes limitées (`data-bf-limite`) ni les fils.
 Supprimer le dernier élément garde son modèle (`data-bf-gabarit`) : l'éditeur montre alors « + Ajouter » pour en recréer un.
 Le site peut afficher un message pour la liste vide, par exemple `.liste:not(:has([data-bf-element])) + .vide { display: block }`.
 
