@@ -828,6 +828,8 @@
     var y = sessionStorage.getItem(cleDefil)
     if (y) { window.scrollTo(0, parseInt(y, 10)); sessionStorage.removeItem(cleDefil) }
   } catch (e) {}
+  // départ vers une autre page de l'aperçu (lien cliqué) : l'éditeur cache le cadre jusqu'au chargement
+  window.addEventListener('pagehide', function () { envoyer({ type: 'depart' }) })
   window.addEventListener('message', function (e) {
     if (!e.data || e.data.source !== 'bifrost-parent') return
     if (e.data.type === 'avant-rechargement') { try { sessionStorage.setItem(cleDefil, String(window.scrollY)) } catch (x) {} }
