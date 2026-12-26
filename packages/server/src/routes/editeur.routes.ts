@@ -257,7 +257,7 @@ const schemaDev = z.object({
     z.object({ op: z.literal('deplacer-vers'), vers: z.object({ chemin: schemaChemin, balises: schemaBalises }), position: schemaPosition }),
     z.object({ op: z.literal('flags'), flags: z.object({
       'data-bf': nomFlag,
-      'data-bf-type': z.enum(['texte', 'riche', 'image', 'lien']).nullable().optional(),
+      'data-bf-type': z.enum(['texte', 'riche', 'image', 'lien', 'case']).nullable().optional(),
       'data-bf-liste': nomFlag,
       'data-bf-element': z.boolean().optional(),
       'data-bf-limite': z.number().int().nullable().optional(),

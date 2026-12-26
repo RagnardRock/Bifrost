@@ -18,7 +18,8 @@
     '[data-bf]:not([data-bf-element]), [data-bf][data-bf-element] { cursor: text; }',
     '.bf-survol { outline: 2px dashed #e07a4a !important; outline-offset: 3px; }',
     '.bf-edition { outline: 2px solid #e07a4a !important; outline-offset: 3px; background: rgba(224,122,74,.06); }',
-    'img[data-bf] { cursor: pointer !important; }',
+    'img[data-bf], [data-bf-type="case"] { cursor: pointer !important; }',
+    '[data-bf-type="case"] [data-bf] { cursor: text !important; }',
     '.bf-outils { position: absolute; z-index: 99999; display: flex; gap: 4px; padding: 4px; background: #1f2a24; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.3); font: 600 13px/1 system-ui, sans-serif; }',
     '.bf-outils button { all: unset; cursor: pointer; color: #fff; min-width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; padding: 0 8px; }',
     '.bf-outils button:hover { background: #e07a4a; }',
@@ -108,7 +109,8 @@
     el.addEventListener('mouseenter', function () {
       if (dev || el.classList.contains('bf-edition')) return
       el.classList.add('bf-survol')
-      montrerBulle(el, typeDe(el) === 'image' ? 'Cliquer pour changer la photo' : 'Cliquer pour modifier')
+      var t = typeDe(el)
+      montrerBulle(el, t === 'image' ? 'Cliquer pour changer la photo' : t === 'case' ? (el.querySelector('[data-bf]') ? 'Cliquer à côté du texte pour cocher ou décocher' : 'Cliquer pour cocher ou décocher') : 'Cliquer pour modifier')
     })
     el.addEventListener('mouseleave', function () { el.classList.remove('bf-survol'); bulle.hidden = true })
   })
@@ -264,6 +266,17 @@
     envoyer(c)
   }
 
+  /** Case à cocher : un clic pose ou retire sa classe (data-bf-classe, « coche » par défaut). */
+  function classeCase(el) { var c = (el.getAttribute('data-bf-classe') || '').trim(); return /^[A-Za-z_][\w-]{0,60}$/.test(c) ? c : 'coche' }
+  function basculer(el) {
+    if (enCours) terminer(enCours)
+    var coche = el.classList.toggle(classeCase(el))
+    var c = champ(el)
+    c.type = 'champ'
+    c.valeur = coche ? '1' : '0'
+    envoyer(c)
+  }
+
   /** Photo flaggée cachée sous d'autres éléments (photo de fond d'un bandeau) au point (x, y). */
   function imageDessous(x, y) {
     var tous = document.elementsFromPoint ? document.elementsFromPoint(x, y) : []
@@ -284,6 +297,7 @@
       e.preventDefault()
       e.stopPropagation()
       if (typeDe(el) === 'image') { var c = champ(el); c.type = 'image'; envoyer(c); return }
+      if (typeDe(el) === 'case') { basculer(el); return }
       commencer(el)
       return
     }

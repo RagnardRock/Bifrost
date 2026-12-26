@@ -150,4 +150,19 @@ describe('retours de l’association (0.27)', () => {
     expect(f.nettoyerRiche('<p><span style="font-size: 1.25em">Grand</span> <a href="contact.html">contact</a></p>')).toBe('<p><span style="font-size:1.25em">Grand</span> <a href="contact.html">contact</a></p>')
     expect(f.nettoyerRiche('<p><span style="font-size: 9em; color: red">X</span></p>')).toBe('<p><span>X</span></p>')
   })
+  it('coche et décoche une case sans toucher au texte qu’elle contient', () => {
+    const html = `<body><div data-bf-liste="competences">
+<span data-bf-element class="skill owned" data-bf="possede" data-bf-type="case" data-bf-classe="owned"><span data-bf="nom">Blaster</span></span>
+<span data-bf-element="" class="skill" data-bf="possede" data-bf-type="case" data-bf-classe="owned"><span data-bf="nom">Sabre</span></span>
+</div><p data-bf="statut.jedi" data-bf-type="case">Jedi</p></body>`
+    const a = f.analyser(html)
+    expect(a.champs).toEqual([{ cle: 'statut.jedi', type: 'case', valeur: '0' }])
+    expect(a.listes[0]!.elements.map((e) => e.map((c) => c.valeur))).toEqual([['1', 'Blaster'], ['0', 'Sabre']])
+    const un = f.operationListe(html, 'index.html', 'competences', { op: 'modifier', index: 1, cle: 'possede', valeur: '1' }).html
+    expect(f.analyser(un).listes[0]!.elements[1]).toEqual([{ cle: 'possede', type: 'case', valeur: '1' }, { cle: 'nom', type: 'texte', valeur: 'Sabre' }])
+    const deux = f.operationListe(un, 'index.html', 'competences', { op: 'modifier', index: 0, cle: 'possede', valeur: '0' }).html
+    expect(deux).toContain('<span data-bf-element="" class="skill" data-bf="possede"')
+    const page = f.modifierChamp(html, 'index.html', 'statut.jedi', '1').html
+    expect(page).toContain('<p data-bf="statut.jedi" data-bf-type="case" class="coche">Jedi</p>')
+  })
 })

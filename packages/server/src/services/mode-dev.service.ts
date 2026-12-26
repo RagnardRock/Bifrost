@@ -19,7 +19,7 @@ export interface Cible { chemin: number[]; balises: string[] }
 /** Attributs de flag que le dev peut poser ou retirer. */
 export interface Flags {
   'data-bf'?: string | null
-  'data-bf-type'?: 'texte' | 'riche' | 'image' | 'lien' | null
+  'data-bf-type'?: 'texte' | 'riche' | 'image' | 'lien' | 'case' | null
   'data-bf-liste'?: string | null
   'data-bf-element'?: boolean
   'data-bf-limite'?: number | null
@@ -81,7 +81,7 @@ function ecrireFlags($el: Cheerio<Element>, f: Flags) {
   texte('data-bf', f['data-bf'])
   if (f['data-bf-type'] !== undefined) {
     const t = f['data-bf-type']
-    if (t && !['texte', 'riche', 'image', 'lien'].includes(t)) throw Errors.badRequest('Type de champ inconnu')
+    if (t && !['texte', 'riche', 'image', 'lien', 'case'].includes(t)) throw Errors.badRequest('Type de champ inconnu')
     texte('data-bf-type', t, false)
   }
   texte('data-bf-liste', f['data-bf-liste'])

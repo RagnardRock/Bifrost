@@ -9,6 +9,8 @@ Le dev pose les flags, le client modifie le contenu directement sur la page, pui
 |---|---|
 | `data-bf="cle"` | Zone modifiable. Le type est deviné : `<img>` → image, `<a>` → lien, sinon texte. |
 | `data-bf-type="riche"` | Texte mis en forme (gras, italique, listes, liens, 4 tailles). Nettoyé côté serveur. |
+| `data-bf-type="case"` | Case à cocher : un clic pose ou retire une classe sur l'élément. |
+| `data-bf-classe="nom"` | Facultatif, avec `case` : la classe posée quand c'est coché (`coche` par défaut). |
 
 Pendant la modification :
 - un **texte riche** affiche une barre : gras, italique, taille (A−, A, A+, A++ sur le texte sélectionné), lien et retirer le lien ;
@@ -19,6 +21,13 @@ Pendant la modification :
 Une clé hors liste est modifiée sur **toutes les pages** où elle apparaît (`site.nom`, `contact.telephone`…).
 Si un champ ne contient qu'un lien, c'est le texte du lien qui est modifié.
 Pour un lien `tel:` ou `mailto:`, l'adresse du lien suit le numéro ou l'e-mail saisi (`04 71 22 33 44` → `tel:+33471223344` si l'ancien lien était en +33), ainsi que les autres liens de la page vers le même numéro (un bouton « Appeler », par exemple).
+
+Une **case à cocher** peut contenir d'autres champs : un clic sur son texte le modifie, un clic à côté coche ou décoche.
+Le site dessine l'état coché avec sa classe (`.competence.acquise::before { content: "✓" }`…). Valeur lue : `1` ou `0`.
+
+```html
+<span class="competence acquise" data-bf="acquise" data-bf-type="case" data-bf-classe="acquise"><span data-bf="nom">Pilotage</span></span>
+```
 
 ```html
 <h1 data-bf="accueil.titre">Bienvenue</h1>
