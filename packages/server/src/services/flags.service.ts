@@ -91,6 +91,13 @@ export function classeCase($el: Cheerio<Element>): string {
   return /^[A-Za-z_][\w-]{0,60}$/.test(c) ? c : 'coche'
 }
 
+/** Champ de saisie (textarea, input texte/nombre/curseur…) : on lit et écrit sa valeur. */
+const SAISIES_REFUSEES = /^(checkbox|radio|file|hidden|submit|button|image|reset)$/i
+export function estSaisie($el: Cheerio<Element>): boolean {
+  const tag = $el.prop('tagName')?.toLowerCase()
+  return tag === 'textarea' || (tag === 'input' && !SAISIES_REFUSEES.test($el.attr('type') || 'text'))
+}
+
 /** Cible réelle du texte : si l'élément ne contient qu'un lien, on modifie le texte du lien. */
 function cibleTexte(_$: CheerioAPI, $el: Cheerio<Element>): Cheerio<Element> {
   const enfants = $el.children()
@@ -120,6 +127,7 @@ function lireChamp($: CheerioAPI, $el: Cheerio<Element>, dossierPage: string): C
   if (type === 'image') return { cle, type, valeur: versRacine($el.attr('src') || '', dossierPage) }
   if (type === 'case') return { cle, type, valeur: $el.hasClass(classeCase($el)) ? '1' : '0' }
   if (type === 'riche') return { cle, type, valeur: ($el.html() || '').trim() }
+  if (estSaisie($el)) return { cle, type, valeur: $el.is('textarea') ? $el.text() : $el.attr('value') ?? '' }
   if (contientChamps($el)) return { cle, type, valeur: textePropre($el) }
   if (misEnForme($el)) return { cle, type, valeur: nettoyerEnLigne($el.html() || '') }
   return { cle, type, valeur: cibleTexte($, $el).text().replace(/\s+/g, ' ').trim() }
@@ -202,6 +210,7 @@ function ecrireChamp($: CheerioAPI, $el: Cheerio<Element>, valeur: string, dossi
   }
   if (type === 'image') { $el.attr('src', depuisRacine(valeur, dossierPage)); return }
   if (type === 'riche') { $el.html(nettoyerRiche(valeur)); return }
+  if (estSaisie($el)) { if ($el.is('textarea')) $el.text(valeur); else $el.attr('value', valeur); return }
   if (contientChamps($el)) { ecrireTextePropre($, $el, valeur); return }
   if (misEnForme($el)) { $el.html(nettoyerEnLigne(valeur)); return }
   const cible = cibleTexte($, $el)

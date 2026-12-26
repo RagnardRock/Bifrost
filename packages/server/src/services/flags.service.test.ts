@@ -165,4 +165,14 @@ describe('retours de l’association (0.27)', () => {
     const page = f.modifierChamp(html, 'index.html', 'statut.jedi', '1').html
     expect(page).toContain('<p data-bf="statut.jedi" data-bf-type="case" class="coche">Jedi</p>')
   })
+  it('lit et écrit la valeur des champs de saisie (textarea, input)', () => {
+    const html = `<body><textarea data-bf="notes">Ligne 1
+Ligne 2</textarea><input type="text" data-bf="nom" value="Orion"><input type="range" data-bf="armure" value="5"></body>`
+    expect(f.analyser(html).champs.map((c) => c.valeur)).toEqual(['Ligne 1\nLigne 2', 'Orion', '5'])
+    let h = f.modifierChamp(html, 'index.html', 'notes', 'A <b>\nB').html
+    h = f.modifierChamp(h, 'index.html', 'nom', 'Le "droïde"').html
+    h = f.modifierChamp(h, 'index.html', 'armure', '3').html
+    expect(h).toContain('<textarea data-bf="notes">A &lt;b&gt;\nB</textarea>')
+    expect(f.analyser(h).champs.map((c) => c.valeur)).toEqual(['A <b>\nB', 'Le "droïde"', '3'])
+  })
 })
