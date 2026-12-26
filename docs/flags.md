@@ -22,6 +22,8 @@ Une clé hors liste est modifiée sur **toutes les pages** où elle apparaît (`
 Si un champ ne contient qu'un lien, c'est le texte du lien qui est modifié.
 Pour un lien `tel:` ou `mailto:`, l'adresse du lien suit le numéro ou l'e-mail saisi (`04 71 22 33 44` → `tel:+33471223344` si l'ancien lien était en +33), ainsi que les autres liens de la page vers le même numéro (un bouton « Appeler », par exemple).
 
+Un **champ de saisie** flaggé (`<textarea data-bf>`, `<input data-bf>` texte, nombre, curseur…) se modifie par sa valeur : le client tape dedans, Bifrost enregistre le contenu de la textarea ou l'attribut `value` de l'input (retours à la ligne gardés dans une textarea).
+
 Une **case à cocher** peut contenir d'autres champs : un clic sur son texte le modifie, un clic à côté coche ou décoche.
 Le site dessine l'état coché avec sa classe (`.competence.acquise::before { content: "✓" }`…). Valeur lue : `1` ou `0`.
 

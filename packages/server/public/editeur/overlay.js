@@ -221,9 +221,22 @@
 
   // ---------- textes ----------
   var enCours = null
+  /** Champ de saisie de la page (textarea, input texte/nombre/curseur…) : on modifie sa valeur, pas son contenu. */
+  function saisie(el) {
+    return el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|file|hidden|submit|button|image|reset)$/i.test(el.type))
+  }
   function commencer(el) {
     if (enCours === el) return
     if (enCours) terminer(enCours)
+    if (saisie(el)) {
+      el.classList.remove('bf-survol')
+      el.classList.add('bf-edition')
+      bulle.hidden = true
+      el._bfAvant = el.value
+      enCours = el
+      el.focus()
+      return
+    }
     var t = typeDe(el)
     var forme = t === 'texte' && misEnForme(el)
     var cible = t === 'riche' || forme ? el : cibleTexte(el)
@@ -244,6 +257,16 @@
     else if (t === 'riche') { barreRiche(); placerBarre(el) }
   }
   function terminer(el) {
+    if (saisie(el)) {
+      el.classList.remove('bf-edition')
+      enCours = null
+      if (el.value === el._bfAvant) return
+      var cs = champ(el)
+      cs.type = 'champ'
+      cs.valeur = el.value
+      envoyer(cs)
+      return
+    }
     var t = typeDe(el)
     var cible = el._bfCible || el
     cible.removeAttribute('contenteditable')
@@ -326,6 +349,11 @@
   document.addEventListener('keydown', function (e) {
     if (dev) { devTouche(e); return }
     if (!enCours) return
+    if (saisie(enCours)) {
+      if (e.key === 'Escape') { enCours.value = enCours._bfAvant; terminer(enCours) }
+      else if (e.key === 'Enter' && enCours.tagName !== 'TEXTAREA') { e.preventDefault(); terminer(enCours) }
+      return
+    }
     if (e.key === 'Escape') { var c = enCours._bfCible || enCours; if (typeDe(enCours) === 'riche' || enCours._bfForme) enCours.innerHTML = enCours._bfAvant; else c.textContent = enCours._bfAvant; terminer(enCours) }
     else if (e.key === 'Enter' && typeDe(enCours) !== 'riche') { e.preventDefault(); terminer(enCours) }
   })
@@ -334,7 +362,7 @@
   })
   // collage : texte brut seulement dans les champs simples
   document.addEventListener('paste', function (e) {
-    if (!enCours || typeDe(enCours) === 'riche') return
+    if (!enCours || typeDe(enCours) === 'riche' || saisie(enCours)) return
     e.preventDefault()
     var t = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\s+/g, ' ')
     document.execCommand('insertText', false, t)
