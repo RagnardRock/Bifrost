@@ -24,8 +24,12 @@ export interface ChampFormulaire {
 export interface Formulaire {
   nom: string
   merci: string | null
+  /** data-bf-accuse : texte de l'accusé de réception envoyé au visiteur (null = pas d'accusé) */
+  accuse: string | null
   champs: ChampFormulaire[]
 }
+
+export const ACCUSE_PAR_DEFAUT = 'Bonjour,\n\nNous avons bien reçu votre message et nous vous répondrons dès que possible.\n\nMerci !'
 
 const NOM_VALIDE = /^[a-z0-9][a-z0-9_-]{0,39}$/i
 
@@ -59,7 +63,8 @@ export function lireFormulaires(html: string): Formulaire[] {
       libelle = propre(libelle) || propre(String($el.attr('aria-label') || $el.attr('placeholder') || '')) || n
       champs.push({ nom: n, libelle: libelle.slice(0, 80), requis: $el.is('[required]'), email: type === 'email' })
     })
-    res.push({ nom, merci: $f.attr('data-bf-merci') || null, champs })
+    const accuse = $f.attr('data-bf-accuse')
+    res.push({ nom, merci: $f.attr('data-bf-merci') || null, accuse: accuse === undefined ? null : accuse.trim().slice(0, 2000) || ACCUSE_PAR_DEFAUT, champs })
   })
   return res
 }

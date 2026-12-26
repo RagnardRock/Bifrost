@@ -124,3 +124,30 @@ describe('texte avec mise en forme', () => {
     expect(html).toContain('&lt;em&gt;x&lt;/em&gt;')
   })
 })
+
+describe('retours de l’association (0.27)', () => {
+  it('une liste vidée se remplit à nouveau depuis son gabarit', () => {
+    const page = '<ol data-bf-liste="calendrier"><li data-bf-element><p data-bf="nom">Rallye</p><img data-bf="photo" src="img/a.jpg" alt=""></li></ol>'
+    let h = f.operationListe(page, 'saison/index.html', 'calendrier', { op: 'supprimer', index: 0 }).html
+    expect(f.elementsListe(h, 'saison/index.html', 'calendrier')).toHaveLength(0)
+    h = f.operationListe(h, 'saison/index.html', 'calendrier', { op: 'ajouter' }).html
+    expect(h).toContain('<p data-bf="nom">Rallye</p><img data-bf="photo" src="img/a.jpg"')
+    // liste non vide : une copie du dernier élément
+    h = f.operationListe(h, 'saison/index.html', 'calendrier', { op: 'ajouter' }).html
+    expect(f.elementsListe(h, 'saison/index.html', 'calendrier')).toHaveLength(2)
+  })
+
+  it('l’adresse d’un lien se change, les adresses dangereuses sont refusées', () => {
+    const page = '<a data-bf="soutien.lien" href="#">Adhérer</a>'
+    expect(f.modifierChamp(page, 'index.html', 'soutien.lien', 'Adhérer', 'site', 'https://www.helloasso.com/x').html).toContain('href="https://www.helloasso.com/x"')
+    expect(f.modifierChamp(page, 'actualites/a.html', 'soutien.lien', 'Adhérer', 'site', 'contact.html').html).toContain('href="../contact.html"')
+    expect(f.adresseLien('javascript:alert(1)')).toBeNull()
+    expect(f.adresseLien('//exemple.fr')).toBeNull()
+    expect(f.modifierChamp(page, 'index.html', 'soutien.lien', 'Adhérer', 'site', 'javascript:alert(1)').html).toContain('href="#"')
+  })
+
+  it('le texte riche garde les tailles proposées et des liens, rien d’autre', () => {
+    expect(f.nettoyerRiche('<p><span style="font-size: 1.25em">Grand</span> <a href="contact.html">contact</a></p>')).toBe('<p><span style="font-size:1.25em">Grand</span> <a href="contact.html">contact</a></p>')
+    expect(f.nettoyerRiche('<p><span style="font-size: 9em; color: red">X</span></p>')).toBe('<p><span>X</span></p>')
+  })
+})

@@ -135,12 +135,12 @@ export async function majFils(siteId: string) {
 }
 
 /** Modifie un champ hors liste sur toutes les pages où il apparaît (coordonnées, pied de page…). */
-export async function modifierChamp(siteId: string, cle: string, valeur: string, page?: string) {
+export async function modifierChamp(siteId: string, cle: string, valeur: string, page?: string, href?: string) {
   if (page && page.endsWith('.html')) {
     const h = await lire(siteId, page).catch(() => '')
     if (h && flags.champDArticle(h, cle)) {
       // champ d'une page d'article (titre, texte…) : cette page seulement, puis sa carte dans la rubrique
-      const { html } = flags.modifierChamp(h, page, cle, valeur, 'article')
+      const { html } = flags.modifierChamp(h, page, cle, valeur, 'article', href)
       await ecrire(siteId, page, html)
       const nom = /data-bf-page="([^"]+)"/.exec(h)?.[1]
       if (nom) await synchroniserCarte(siteId, nom, page, cle, valeur)
@@ -151,7 +151,7 @@ export async function modifierChamp(siteId: string, cle: string, valeur: string,
   for (const p of await listerPages(siteId)) {
     const avant = await lire(siteId, p)
     if (!avant.includes(`data-bf="${cle}"`)) continue
-    const { html, touches } = flags.modifierChamp(avant, p, cle, valeur)
+    const { html, touches } = flags.modifierChamp(avant, p, cle, valeur, 'site', href)
     if (touches) { await ecrire(siteId, p, html); pages.push(p) }
   }
   return { pages }
@@ -427,6 +427,7 @@ async function resynchroniser(siteId: string, nom: string, source: string) {
  */
 export async function operationListe(siteId: string, page: string, nom: string, o: flags.OperationListe) {
   const cols = await collections(siteId)
+  if (o.op === 'ajouter' && cols.has(nom)) throw Errors.badRequest('Utilisez « + » pour créer un article')
   if (!cols.has(nom)) {
     const { html, touches } = flags.operationListe(await lire(siteId, page), page, nom, o)
     if (!touches) throw Errors.notFound('Élément')

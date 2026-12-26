@@ -296,14 +296,17 @@ async function surMessage(e: MessageEvent) {
       if (!devActif.value) return
       await operationDev(m.chemin, m.balises, m.operation, m.demanderConfirmation ? 'Supprimer cet élément et tout ce qu’il contient ?' : undefined)
     } else if (m.type === 'champ') {
-      if (m.liste) await editeurService.operationListe(siteId.value, { page: m.page, nom: m.liste, op: 'modifier', index: m.index, cle: m.cle, valeur: m.valeur })
-      else await editeurService.modifierChamp(siteId.value, m.cle, m.valeur, m.page)
+      if (m.liste) await editeurService.operationListe(siteId.value, { page: m.page, nom: m.liste, op: 'modifier', index: m.index, cle: m.cle, valeur: m.valeur, href: m.href })
+      else await editeurService.modifierChamp(siteId.value, m.cle, m.valeur, m.page, m.href)
       informer('Enregistré dans le brouillon')
       await rafraichirEtat()
     } else if (m.type === 'image') {
       champImage.value = { cle: m.cle, liste: m.liste, index: m.index }
       choixImage.value?.click()
     } else if (m.type === 'liste') {
+      // liste d'articles vide : « + Ajouter » ouvre la fenêtre d'un nouvel article
+      const rub = m.op === 'ajouter' ? rubriques.value.find((r) => r.nom === m.nom) : undefined
+      if (rub) { ouvrirNouvelle(); if (nouvelle.value) nouvelle.value.rubrique = rub.nom; return }
       const faire = async () => {
         await editeurService.operationListe(siteId.value, { page: m.page, nom: m.nom, op: m.op, index: m.index, vers: m.vers })
         await rafraichirEtat()
