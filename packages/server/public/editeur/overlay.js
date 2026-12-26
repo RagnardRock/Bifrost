@@ -368,9 +368,11 @@
     outils.hidden = false
     var largeur = outils.offsetWidth
     var hauteur = outils.offsetHeight
-    // au-dessus de l'élément (ou dessous s'il touche le haut), pour ne pas cacher son texte
-    outils.style.left = (window.scrollX + Math.max(4, Math.min(r.right - largeur, window.innerWidth - largeur - 8))) + 'px'
-    outils.style.top = (window.scrollY + (r.top - hauteur - 4 >= 0 ? r.top - hauteur - 4 : r.bottom + 4)) + 'px'
+    // à cheval sur le bord haut de l'élément (ou le bord bas s'il touche le haut de l'écran) :
+    // elle cache peu de texte, et la souris l'atteint sans passer sur l'élément voisin
+    var chevauche = Math.min(10, Math.round(hauteur / 3))
+    outils.style.left = (window.scrollX + Math.max(4, Math.min(r.right - largeur - 6, window.innerWidth - largeur - 8))) + 'px'
+    outils.style.top = (window.scrollY + (r.top - hauteur + chevauche >= 0 ? r.top - hauteur + chevauche : r.bottom - chevauche)) + 'px'
   }
 
   // liste vidée (calendrier sans épreuve…) : un bouton pour en recréer une depuis son modèle
@@ -411,14 +413,20 @@
       bulle.style.top = (window.scrollY + e.clientY + 12) + 'px'
     }
   }
+  // la barre ne saute pas tout de suite sur un autre élément : le temps d'aller jusqu'à elle
+  var bascule = null
+  outils.addEventListener('mouseenter', function () { clearTimeout(bascule) })
   document.addEventListener('mouseover', function (e) {
     if (dev) { devSurvol(e); return }
     survolFond(e)
-    if (outils.contains(e.target)) return
+    if (outils.contains(e.target)) { clearTimeout(bascule); return }
     var el = e.target.closest && e.target.closest('[data-bf-element]')
     if (!el) return
     var info = listeDe(el)
-    if (info && (!actif || actif.element !== info.element)) montrerOutils(info)
+    clearTimeout(bascule)
+    if (!info || (actif && actif.element === info.element)) return
+    if (!actif || outils.hidden) montrerOutils(info)
+    else bascule = setTimeout(function () { montrerOutils(info) }, 300)
   })
 
   // ---------- mode dev ----------
