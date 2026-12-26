@@ -545,7 +545,7 @@ export async function changements(siteId: string, diff?: { ajoutes: string[]; mo
   }
   for (const { m, pages } of champs.values()) {
     const ou = pages > 1 ? ` (sur ${pages} pages)` : ''
-    const quoi = m.type === 'image' ? 'image changée' : m.type === 'riche' ? 'texte modifié' : `« ${court(m.avant)} » → « ${court(m.apres)} »`
+    const quoi = m.type === 'image' ? 'image changée' : m.type === 'case' ? (m.apres === '1' ? 'coché' : 'décoché') : m.type === 'riche' ? 'texte modifié' : `« ${court(m.avant)} » → « ${court(m.apres)} »`
     res.unshift({ cle: `champ:${m.cle}`, texte: `${libelle(m.cle)} : ${quoi}${ou}` })
   }
   for (const l of listes.values()) {

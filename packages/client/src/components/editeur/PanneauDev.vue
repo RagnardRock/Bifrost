@@ -280,6 +280,7 @@ const memeChemin = (a: number[] | null | undefined, b: number[]) => !!a && a.len
               <option value="riche">Texte mis en forme</option>
               <option value="image">Image</option>
               <option value="lien">Lien</option>
+              <option value="case">Case à cocher</option>
             </select>
           </label>
         </section>

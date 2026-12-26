@@ -15,7 +15,7 @@ import type { Element } from 'domhandler'
 import path from 'path'
 import sanitizeHtml from 'sanitize-html'
 
-export type TypeChamp = 'texte' | 'image' | 'lien' | 'riche'
+export type TypeChamp = 'texte' | 'image' | 'lien' | 'riche' | 'case'
 
 export interface Champ {
   cle: string
@@ -78,11 +78,17 @@ export function charger(html: string): CheerioAPI {
 
 export function typeDe($el: Cheerio<Element>): TypeChamp {
   const forcé = $el.attr('data-bf-type')
-  if (forcé === 'riche' || forcé === 'texte' || forcé === 'image' || forcé === 'lien') return forcé
+  if (forcé === 'riche' || forcé === 'texte' || forcé === 'image' || forcé === 'lien' || forcé === 'case') return forcé
   const tag = $el.prop('tagName')?.toLowerCase()
   if (tag === 'img') return 'image'
   if (tag === 'a') return 'lien'
   return 'texte'
+}
+
+/** Case à cocher : la classe posée quand elle est cochée (data-bf-classe, « coche » par défaut). */
+export function classeCase($el: Cheerio<Element>): string {
+  const c = ($el.attr('data-bf-classe') || '').trim()
+  return /^[A-Za-z_][\w-]{0,60}$/.test(c) ? c : 'coche'
 }
 
 /** Cible réelle du texte : si l'élément ne contient qu'un lien, on modifie le texte du lien. */
@@ -112,6 +118,7 @@ function lireChamp($: CheerioAPI, $el: Cheerio<Element>, dossierPage: string): C
   const type = typeDe($el)
   const cle = $el.attr('data-bf') || ''
   if (type === 'image') return { cle, type, valeur: versRacine($el.attr('src') || '', dossierPage) }
+  if (type === 'case') return { cle, type, valeur: $el.hasClass(classeCase($el)) ? '1' : '0' }
   if (type === 'riche') return { cle, type, valeur: ($el.html() || '').trim() }
   if (contientChamps($el)) return { cle, type, valeur: textePropre($el) }
   if (misEnForme($el)) return { cle, type, valeur: nettoyerEnLigne($el.html() || '') }
@@ -186,6 +193,7 @@ function reecrireUrls($: CheerioAPI, $el: Cheerio<Element>, de: string, vers: st
 
 function ecrireChamp($: CheerioAPI, $el: Cheerio<Element>, valeur: string, dossierPage: string, href?: string) {
   const type = typeDe($el)
+  if (type === 'case') { $el.toggleClass(classeCase($el), valeur === '1'); return }
   if (href !== undefined && type !== 'image' && type !== 'riche') {
     // adresse du lien choisie par le client ; une page du site est donnée depuis la racine
     const $a = $el.is('a') ? $el : cibleTexte($, $el)
